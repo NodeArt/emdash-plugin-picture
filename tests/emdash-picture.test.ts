@@ -179,6 +179,54 @@ test('resolveMedia handles local provenance, asset._ref fallback, foreign EmDash
 	assert.ok(resolvedRef);
 	assert.equal(resolvedRef.url, '/_emdash/api/media/file/01M0SY1BCWBKGXZGG2GXQY89KF');
 
+	const seedWrapped = resolveMedia(
+		{
+			$media: {
+				url: '/_emdash/api/media/file/01M0SY8P8P4FH6H4ADG05EQ1AY.jpg',
+				filename: 'google-plus.jpg'
+			}
+		},
+		['card']
+	);
+	assert.ok(seedWrapped);
+	assert.equal(seedWrapped.url, '/_emdash/api/media/file/01M0SY8P8P4FH6H4ADG05EQ1AY.jpg');
+	assert.ok(seedWrapped.variants?.card?.avif.length);
+
+	const previewUrlSvg = resolveMedia(
+		{
+			id: 'diagram--abcdef.svg',
+			provider: 'editorial-svg',
+			mimeType: 'image/svg+xml',
+			previewUrl: '/_emdash/api/media/file/editorial-svg/diagram--abcdef.svg'
+		},
+		['card']
+	);
+	assert.ok(previewUrlSvg);
+	assert.equal(previewUrlSvg.url, '/_emdash/api/media/file/editorial-svg/diagram--abcdef.svg');
+	assert.equal(previewUrlSvg.variants, undefined);
+	assert.equal(
+		isImmutableMediaRequest(
+			new URL('https://nodeart.io/_emdash/api/media/file/editorial-svg/diagram--abcdef.svg')
+		),
+		true
+	);
+
+	const strippedLocal = resolveMedia({ id: '01M0SY1BCWBKGXZGG2GXQY89KF', width: 800, height: 400 });
+	assert.ok(strippedLocal);
+	assert.equal(strippedLocal.url, '/_emdash/api/media/file/01M0SY1BCWBKGXZGG2GXQY89KF');
+
+	const allowedHostResolved = resolvePictureRenderProps({
+		media: 'https://nodeart.io/_emdash/api/media/file/01M0SY1BCWBKGXZGG2GXQY89KF.png',
+		preset: 'card',
+		allowedHosts: ['nodeart.io']
+	});
+	assert.ok(allowedHostResolved);
+	assert.equal(
+		allowedHostResolved.resolved.url,
+		'/_emdash/api/media/file/01M0SY1BCWBKGXZGG2GXQY89KF.png'
+	);
+	assert.equal(allowedHostResolved.sources.length, 2);
+
 	const foreignWithoutProvenance = resolveMedia(
 		'https://other.example/_emdash/api/media/file/01M0SY1BCWBKGXZGG2GXQY89KF.png',
 		['card']
@@ -311,7 +359,7 @@ test('descriptor, createPlugin, sandbox resolution, and resolve route validation
 						}
 					},
 					{
-						plugin: { id: 'emdash-picture', version: '0.1.1' },
+						plugin: { id: 'emdash-picture', version: '0.1.2' },
 						log: { info() {}, warn() {}, error() {}, debug() {} }
 					} as never
 				),

@@ -68,15 +68,19 @@ export interface MediaRef {
 	storageKey?: string | null;
 	src?: string | null;
 	url?: string | null;
+	previewUrl?: string | null;
+	$media?: unknown;
 	alt?: string | null;
 	width?: number | null;
 	height?: number | null;
 	mimeType?: string | null;
 	filename?: string | null;
 	asset?: {
+		id?: string | null;
 		_ref?: string | null;
 		url?: string | null;
 		src?: string | null;
+		previewUrl?: string | null;
 		storageKey?: string | null;
 		provider?: string | null;
 		meta?: Record<string, unknown> | null;
@@ -176,11 +180,24 @@ export function buildEmDashTransformUrl(opts: {
 	return `${EMDASH_IMAGE_ENDPOINT}?${params.toString()}`;
 }
 
+function isSafeStorageKeyPath(storageKey: string): boolean {
+	if (!storageKey) return false;
+	const segments = storageKey.split('/');
+	return segments.every(
+		(segment) =>
+			segment.length > 0 &&
+			segment !== '.' &&
+			segment !== '..' &&
+			SAFE_STORAGE_KEY_RE.test(segment) &&
+			!segment.includes('..')
+	);
+}
+
 /** Check whether a media path points to a safe internal EmDash storage object. */
 export function isTransformableEmDashPath(href: string): boolean {
 	if (!href.startsWith(EMDASH_MEDIA_PREFIX)) return false;
 	const storageKey = href.slice(EMDASH_MEDIA_PREFIX.length);
-	return storageKey.length > 0 && SAFE_STORAGE_KEY_RE.test(storageKey) && !storageKey.includes('..');
+	return isSafeStorageKeyPath(storageKey);
 }
 
 function parsePositiveIntInRange(raw: string | null, min: number, max: number): number | null {
@@ -324,7 +341,7 @@ function emdashMediaPath(
 function safeStorageKey(value: unknown): string | undefined {
 	const str = stringOrUndefined(value);
 	if (!str) return undefined;
-	return SAFE_STORAGE_KEY_RE.test(str) && !str.includes('..') ? str : undefined;
+	return isSafeStorageKeyPath(str) ? str : undefined;
 }
 
 function hasLocalMediaProvenance(rawObj: Record<string, unknown>): boolean {
@@ -338,6 +355,7 @@ function hasLocalMediaProvenance(rawObj: Record<string, unknown>): boolean {
 		stringOrUndefined(rawObj.id) ??
 			stringOrUndefined(rawObj.mediaId) ??
 			stringOrUndefined(rawObj.storageKey) ??
+			stringOrUndefined(asset?.id) ??
 			stringOrUndefined(asset?._ref) ??
 			stringOrUndefined(asset?.storageKey)
 	);
@@ -359,13 +377,20 @@ function extractMediaUrl(
 		safeStorageKey(meta?.storageKey) ??
 		safeStorageKey(asset?.storageKey) ??
 		safeStorageKey(assetMeta?.storageKey) ??
-		(isLocal ? safeStorageKey(asset?._ref) : undefined);
+		(isLocal ? safeStorageKey(asset?._ref) : undefined) ??
+		(isLocal
+			? (safeStorageKey(rawObj.id) ??
+				safeStorageKey(rawObj.mediaId) ??
+				safeStorageKey(asset?.id))
+			: undefined);
 
 	const raw =
 		stringOrUndefined(rawObj.src) ??
 		stringOrUndefined(rawObj.url) ??
+		stringOrUndefined(rawObj.previewUrl) ??
 		stringOrUndefined(asset?.url) ??
 		stringOrUndefined(asset?.src) ??
+		stringOrUndefined(asset?.previewUrl) ??
 		(key ? `${EMDASH_MEDIA_PREFIX}${key}` : undefined);
 
 	if (!raw || !isSafeMediaUrl(raw)) return null;
@@ -434,6 +459,15 @@ function isMediaProps(value: unknown): value is MediaProps {
 	);
 }
 
+function unwrapMediaInput(input: unknown): unknown {
+	let current = input;
+	for (let depth = 0; depth < 4 && isRecord(current) && isRecord(current.$media); depth++) {
+		const { $media, ...rest } = current;
+		current = { ...$media, ...rest };
+	}
+	return current;
+}
+
 /**
  * Resolve any EmDash media ref, PortableText image payload, URL string, or pre-resolved `MediaProps`
  * into a serializable `MediaProps` containing AVIF and PNG srcset variants for the requested roles.
@@ -450,13 +484,15 @@ export function resolveMedia(
 	catalog: ImageCatalog = DEFAULT_IMAGE_CATALOG,
 	options?: ResolveMediaOptions
 ): MediaProps | null {
-	if (!input) return null;
+	const unwrapped = unwrapMediaInput(input);
+	if (!unwrapped) return null;
 	const allowedHosts = options?.allowedHosts;
 
-	if (isMediaProps(input)) {
-		const normalizedUrl = emdashMediaPath(input.url, false, allowedHosts) ?? input.url.trim();
+	if (isMediaProps(unwrapped)) {
+		const normalizedUrl =
+			emdashMediaPath(unwrapped.url, false, allowedHosts) ?? unwrapped.url.trim();
 		const normalizedInput =
-			normalizedUrl === input.url ? input : { ...input, url: normalizedUrl };
+			normalizedUrl === unwrapped.url ? unwrapped : { ...unwrapped, url: normalizedUrl };
 
 		const roleNames =
 			roles === 'all'
@@ -500,10 +536,10 @@ export function resolveMedia(
 	}
 
 	const rawObj =
-		typeof input === 'string'
-			? ({ src: input } satisfies Record<string, unknown>)
-			: isRecord(input)
-				? input
+		typeof unwrapped === 'string'
+			? ({ src: unwrapped } satisfies Record<string, unknown>)
+			: isRecord(unwrapped)
+				? unwrapped
 				: null;
 	if (!rawObj) return null;
 

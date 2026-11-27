@@ -12,6 +12,7 @@ interface Props {
 	media: MediaProps | MediaRef | string | null | undefined;
 	preset: string | null;
 	catalog?: ImageCatalog;
+	allowedHosts?: readonly string[];
 	sizes?: string;
 	alt?: string;
 	width?: number;
@@ -30,6 +31,7 @@ const {
 	media,
 	preset,
 	catalog,
+	allowedHosts,
 	sizes,
 	alt,
 	width,
@@ -48,6 +50,7 @@ const rendered = resolvePictureRenderProps({
 	media,
 	preset,
 	catalog,
+	allowedHosts,
 	sizes,
 	alt,
 	width,

@@ -7,6 +7,7 @@ export interface MediaPictureProps {
 	media: MediaProps | MediaRef | string | null | undefined;
 	preset: string | null;
 	catalog?: ImageCatalog;
+	allowedHosts?: readonly string[];
 	sizes?: string;
 	alt?: string;
 	width?: number;

@@ -1,6 +1,6 @@
 {
 	"name": "@nodeart/emdash-plugin-picture",
-	"version": "0.1.1",
+	"version": "0.1.2",
 	"description": "Responsive <picture> image catalog, AVIF/PNG variant resolver, and Astro/Svelte components for EmDash CMS.",
 	"type": "module",
 	"license": "MIT",

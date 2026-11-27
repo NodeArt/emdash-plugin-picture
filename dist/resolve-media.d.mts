@@ -44,15 +44,19 @@ interface MediaRef {
   storageKey?: string | null;
   src?: string | null;
   url?: string | null;
+  previewUrl?: string | null;
+  $media?: unknown;
   alt?: string | null;
   width?: number | null;
   height?: number | null;
   mimeType?: string | null;
   filename?: string | null;
   asset?: {
+    id?: string | null;
     _ref?: string | null;
     url?: string | null;
     src?: string | null;
+    previewUrl?: string | null;
     storageKey?: string | null;
     provider?: string | null;
     meta?: Record<string, unknown> | null;

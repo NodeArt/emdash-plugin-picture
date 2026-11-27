@@ -51,11 +51,14 @@ function buildEmDashTransformUrl(opts) {
 	params.set("f", opts.format);
 	return `${EMDASH_IMAGE_ENDPOINT}?${params.toString()}`;
 }
+function isSafeStorageKeyPath(storageKey) {
+	if (!storageKey) return false;
+	return storageKey.split("/").every((segment) => segment.length > 0 && segment !== "." && segment !== ".." && SAFE_STORAGE_KEY_RE.test(segment) && !segment.includes(".."));
+}
 /** Check whether a media path points to a safe internal EmDash storage object. */
 function isTransformableEmDashPath(href) {
 	if (!href.startsWith(EMDASH_MEDIA_PREFIX)) return false;
-	const storageKey = href.slice(24);
-	return storageKey.length > 0 && SAFE_STORAGE_KEY_RE.test(storageKey) && !storageKey.includes("..");
+	return isSafeStorageKeyPath(href.slice(24));
 }
 function parsePositiveIntInRange(raw, min, max) {
 	if (raw === null || !POSITIVE_INT_RE.test(raw)) return null;
@@ -148,7 +151,7 @@ function emdashMediaPath(raw, hasLocalProvenance, allowedHosts) {
 function safeStorageKey(value) {
 	const str = stringOrUndefined(value);
 	if (!str) return void 0;
-	return SAFE_STORAGE_KEY_RE.test(str) && !str.includes("..") ? str : void 0;
+	return isSafeStorageKeyPath(str) ? str : void 0;
 }
 function hasLocalMediaProvenance(rawObj) {
 	const provider = stringOrUndefined(rawObj.provider);
@@ -156,7 +159,7 @@ function hasLocalMediaProvenance(rawObj) {
 	const asset = isRecord(rawObj.asset) ? rawObj.asset : void 0;
 	const assetProvider = stringOrUndefined(asset?.provider);
 	if (assetProvider && assetProvider !== "local") return false;
-	return Boolean(stringOrUndefined(rawObj.id) ?? stringOrUndefined(rawObj.mediaId) ?? stringOrUndefined(rawObj.storageKey) ?? stringOrUndefined(asset?._ref) ?? stringOrUndefined(asset?.storageKey));
+	return Boolean(stringOrUndefined(rawObj.id) ?? stringOrUndefined(rawObj.mediaId) ?? stringOrUndefined(rawObj.storageKey) ?? stringOrUndefined(asset?.id) ?? stringOrUndefined(asset?._ref) ?? stringOrUndefined(asset?.storageKey));
 }
 function extractMediaUrl(rawObj, allowedHosts) {
 	const meta = isRecord(rawObj.meta) ? rawObj.meta : void 0;
@@ -164,8 +167,8 @@ function extractMediaUrl(rawObj, allowedHosts) {
 	const assetMeta = asset && isRecord(asset.meta) ? asset.meta : void 0;
 	const provider = stringOrUndefined(rawObj.provider) ?? stringOrUndefined(asset?.provider);
 	const isLocal = !provider || provider === "local";
-	const key = safeStorageKey(rawObj.storageKey) ?? safeStorageKey(meta?.storageKey) ?? safeStorageKey(asset?.storageKey) ?? safeStorageKey(assetMeta?.storageKey) ?? (isLocal ? safeStorageKey(asset?._ref) : void 0);
-	const raw = stringOrUndefined(rawObj.src) ?? stringOrUndefined(rawObj.url) ?? stringOrUndefined(asset?.url) ?? stringOrUndefined(asset?.src) ?? (key ? `${EMDASH_MEDIA_PREFIX}${key}` : void 0);
+	const key = safeStorageKey(rawObj.storageKey) ?? safeStorageKey(meta?.storageKey) ?? safeStorageKey(asset?.storageKey) ?? safeStorageKey(assetMeta?.storageKey) ?? (isLocal ? safeStorageKey(asset?._ref) : void 0) ?? (isLocal ? safeStorageKey(rawObj.id) ?? safeStorageKey(rawObj.mediaId) ?? safeStorageKey(asset?.id) : void 0);
+	const raw = stringOrUndefined(rawObj.src) ?? stringOrUndefined(rawObj.url) ?? stringOrUndefined(rawObj.previewUrl) ?? stringOrUndefined(asset?.url) ?? stringOrUndefined(asset?.src) ?? stringOrUndefined(asset?.previewUrl) ?? (key ? `${EMDASH_MEDIA_PREFIX}${key}` : void 0);
 	if (!raw || !isSafeMediaUrl(raw)) return null;
 	return emdashMediaPath(raw, hasLocalMediaProvenance(rawObj), allowedHosts) ?? raw.trim();
 }
@@ -207,13 +210,25 @@ function resolveVariant(href, definition, sourceWidth, sourceHeight) {
 function isMediaProps(value) {
 	return isRecord(value) && typeof value.url === "string" && value.url.trim().length > 0 && isSafeMediaUrl(value.url) && ("variants" in value || "originalUrl" in value);
 }
+function unwrapMediaInput(input) {
+	let current = input;
+	for (let depth = 0; depth < 4 && isRecord(current) && isRecord(current.$media); depth++) {
+		const { $media, ...rest } = current;
+		current = {
+			...$media,
+			...rest
+		};
+	}
+	return current;
+}
 function resolveMedia(input, roles = "all", catalog = DEFAULT_IMAGE_CATALOG, options) {
-	if (!input) return null;
+	const unwrapped = unwrapMediaInput(input);
+	if (!unwrapped) return null;
 	const allowedHosts = options?.allowedHosts;
-	if (isMediaProps(input)) {
-		const normalizedUrl = emdashMediaPath(input.url, false, allowedHosts) ?? input.url.trim();
-		const normalizedInput = normalizedUrl === input.url ? input : {
-			...input,
+	if (isMediaProps(unwrapped)) {
+		const normalizedUrl = emdashMediaPath(unwrapped.url, false, allowedHosts) ?? unwrapped.url.trim();
+		const normalizedInput = normalizedUrl === unwrapped.url ? unwrapped : {
+			...unwrapped,
 			url: normalizedUrl
 		};
 		const roleNames = roles === "all" ? Object.keys(catalog.roles) : roles.filter((role) => Object.hasOwn(catalog.roles, role));
@@ -233,7 +248,7 @@ function resolveMedia(input, roles = "all", catalog = DEFAULT_IMAGE_CATALOG, opt
 			variants: nextVariants
 		} : normalizedInput;
 	}
-	const rawObj = typeof input === "string" ? { src: input } : isRecord(input) ? input : null;
+	const rawObj = typeof unwrapped === "string" ? { src: unwrapped } : isRecord(unwrapped) ? unwrapped : null;
 	if (!rawObj) return null;
 	const meta = isRecord(rawObj.meta) ? rawObj.meta : void 0;
 	const asset = isRecord(rawObj.asset) ? rawObj.asset : void 0;

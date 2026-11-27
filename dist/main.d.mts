@@ -6,7 +6,7 @@ import { PluginDescriptor, ResolvedPlugin } from "emdash";
 declare const PLUGIN_ID = "emdash-picture";
 declare const PLUGIN_DISPLAY_NAME = "EmDash Picture";
 declare const PLUGIN_DESCRIPTION = "Responsive <picture> image catalog, AVIF/PNG variant resolver, and Astro/Svelte components for EmDash CMS.";
-declare const PLUGIN_VERSION = "0.1.1";
+declare const PLUGIN_VERSION = "0.1.2";
 declare const PACKAGE_NAME = "@nodeart/emdash-plugin-picture";
 declare const SANDBOX_ENTRYPOINT = "@nodeart/emdash-plugin-picture/sandbox";
 //#endregion
