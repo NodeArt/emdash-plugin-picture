@@ -9,7 +9,7 @@ const descriptor = Object.freeze({
 	"id": "emdash-picture",
 	"displayName": "EmDash Picture",
 	"description": "Responsive <picture> image catalog, AVIF/PNG variant resolver, and Astro/Svelte components for EmDash CMS.",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"format": "standard",
 	"entrypoint": "@nodeart/emdash-plugin-picture/sandbox",
 	"capabilities": [],

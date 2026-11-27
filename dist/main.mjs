@@ -6,7 +6,7 @@ import { definePlugin } from "emdash";
 const PLUGIN_ID = "emdash-picture";
 const PLUGIN_DISPLAY_NAME = "EmDash Picture";
 const PLUGIN_DESCRIPTION = "Responsive <picture> image catalog, AVIF/PNG variant resolver, and Astro/Svelte components for EmDash CMS.";
-const PLUGIN_VERSION = "0.1.0";
+const PLUGIN_VERSION = "0.1.1";
 const PACKAGE_NAME = "@nodeart/emdash-plugin-picture";
 const SANDBOX_ENTRYPOINT = `${PACKAGE_NAME}/sandbox`;
 

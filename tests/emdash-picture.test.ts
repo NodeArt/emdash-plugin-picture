@@ -311,7 +311,7 @@ test('descriptor, createPlugin, sandbox resolution, and resolve route validation
 						}
 					},
 					{
-						plugin: { id: 'emdash-picture', version: '0.1.0' },
+						plugin: { id: 'emdash-picture', version: '0.1.1' },
 						log: { info() {}, warn() {}, error() {}, debug() {} }
 					} as never
 				),
