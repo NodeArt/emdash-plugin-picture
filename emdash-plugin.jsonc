@@ -1,0 +1,31 @@
+{
+	"$schema": "./node_modules/@emdash-cms/plugin-cli/schemas/emdash-plugin.schema.json",
+
+	"slug": "emdash-picture",
+	"publisher": "nodeart.io",
+
+	"license": "MIT",
+	"author": {
+		"name": "NodeArt",
+		"url": "https://nodeart.io",
+		"email": "hello@nodeart.io"
+	},
+	"security": {
+		"email": "hello@nodeart.io",
+		"url": "https://nodeart.io"
+	},
+
+	"name": "EmDash Picture",
+	"description": "Responsive <picture> image catalog, AVIF/PNG variant resolver, and Astro/Svelte components for EmDash CMS.",
+	"keywords": ["picture", "avif", "png", "responsive-images", "media"],
+	"repo": "https://github.com/NodeArt/emdash-plugin-picture",
+
+	"capabilities": [],
+	"allowedHosts": [],
+	"storage": {},
+	"release": {
+		"requires": {
+			"env:emdash": ">=1.3.0"
+		}
+	}
+}

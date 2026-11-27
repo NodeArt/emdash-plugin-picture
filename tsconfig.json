@@ -1,0 +1,20 @@
+{
+	"compilerOptions": {
+		"target": "ES2022",
+		"module": "preserve",
+		"moduleResolution": "bundler",
+		"strict": true,
+		"esModuleInterop": true,
+		"verbatimModuleSyntax": true,
+		"skipLibCheck": true,
+		"types": []
+	},
+	"include": [
+		"src/constants.ts",
+		"src/catalog.ts",
+		"src/resolve-media.ts",
+		"src/plugin.ts",
+		"src/main.ts"
+	],
+	"exclude": ["node_modules", "dist"]
+}

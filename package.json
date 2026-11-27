@@ -1,0 +1,114 @@
+{
+	"name": "@nodeart/emdash-plugin-picture",
+	"version": "0.1.0",
+	"description": "Responsive <picture> image catalog, AVIF/PNG variant resolver, and Astro/Svelte components for EmDash CMS.",
+	"type": "module",
+	"license": "MIT",
+	"author": {
+		"name": "NodeArt",
+		"url": "https://nodeart.io"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/NodeArt/emdash-plugin-picture.git"
+	},
+	"homepage": "https://github.com/NodeArt/emdash-plugin-picture#readme",
+	"keywords": [
+		"emdash",
+		"emdash-plugin",
+		"astro",
+		"svelte",
+		"picture",
+		"avif",
+		"responsive-images"
+	],
+	"main": "./dist/main.mjs",
+	"types": "./dist/main.d.mts",
+	"sideEffects": [
+		"**/*.astro",
+		"**/*.svelte",
+		"**/*.css"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/main.d.mts",
+			"import": "./dist/main.mjs",
+			"default": "./dist/main.mjs"
+		},
+		"./sandbox": {
+			"types": "./dist/plugin.d.mts",
+			"import": "./dist/plugin.mjs",
+			"default": "./dist/plugin.mjs"
+		},
+		"./descriptor": {
+			"types": "./dist/index.d.mts",
+			"import": "./dist/index.mjs",
+			"default": "./dist/index.mjs"
+		},
+		"./catalog": {
+			"types": "./dist/catalog.d.mts",
+			"import": "./dist/catalog.mjs",
+			"default": "./dist/catalog.mjs"
+		},
+		"./resolve-media": {
+			"types": "./dist/resolve-media.d.mts",
+			"import": "./dist/resolve-media.mjs",
+			"default": "./dist/resolve-media.mjs"
+		},
+		"./astro": {
+			"types": "./dist/astro.d.mts",
+			"default": "./src/astro/index.ts"
+		},
+		"./astro/MediaPicture.astro": "./src/astro/MediaPicture.astro",
+		"./svelte": {
+			"types": "./src/svelte/index.ts",
+			"svelte": "./src/svelte/index.ts",
+			"default": "./src/svelte/index.ts"
+		},
+		"./svelte/MediaPicture.svelte": "./src/svelte/MediaPicture.svelte"
+	},
+	"files": [
+		"dist",
+		"!dist/*.tar.gz",
+		"src",
+		"emdash-plugin.jsonc",
+		"README.md",
+		"LICENSE"
+	],
+	"publishConfig": {
+		"access": "public"
+	},
+	"scripts": {
+		"validate": "emdash-plugin validate",
+		"build": "rm -rf dist && emdash-plugin build && tsdown && node ./scripts/write-ui-types.mjs",
+		"prepack": "rm -rf dist && emdash-plugin build && tsdown && node ./scripts/write-ui-types.mjs",
+		"dev": "emdash-plugin dev",
+		"bundle": "emdash-plugin bundle",
+		"typecheck": "tsc --noEmit",
+		"test": "bun test"
+	},
+	"peerDependencies": {
+		"astro": ">=6.0.0",
+		"emdash": ">=1.3.0",
+		"svelte": ">=5.0.0"
+	},
+	"peerDependenciesMeta": {
+		"astro": {
+			"optional": true
+		},
+		"svelte": {
+			"optional": true
+		}
+	},
+	"devDependencies": {
+		"@emdash-cms/plugin-cli": "0.13.7",
+		"astro": "^7.4.13",
+		"emdash": "^1.3.0",
+		"svelte": "^5.56.7",
+		"tsdown": "0.20.3",
+		"typescript": "^6.0.3"
+	},
+	"engines": {
+		"node": ">=22.16"
+	}
+}

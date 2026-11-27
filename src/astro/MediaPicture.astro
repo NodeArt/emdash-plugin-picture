@@ -1,0 +1,91 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+import type { ImageCatalog } from '../../dist/catalog.mjs';
+import {
+	resolvePictureRenderProps,
+	type MediaProps,
+	type MediaRef,
+	type PictureFallbackFormat
+} from '../../dist/resolve-media.mjs';
+
+interface Props {
+	media: MediaProps | MediaRef | string | null | undefined;
+	preset: string | null;
+	catalog?: ImageCatalog;
+	sizes?: string;
+	alt?: string;
+	width?: number;
+	height?: number;
+	fallbackFormat?: PictureFallbackFormat;
+	class?: string;
+	pictureClass?: string;
+	style?: HTMLAttributes<'img'>['style'];
+	loading?: 'lazy' | 'eager';
+	decoding?: 'async' | 'auto' | 'sync';
+	fetchpriority?: 'high' | 'low' | 'auto';
+	title?: string;
+}
+
+const {
+	media,
+	preset,
+	catalog,
+	sizes,
+	alt,
+	width,
+	height,
+	fallbackFormat = 'png',
+	class: className,
+	pictureClass,
+	style,
+	loading = 'lazy',
+	decoding = 'async',
+	fetchpriority,
+	title
+} = Astro.props;
+
+const rendered = resolvePictureRenderProps({
+	media,
+	preset,
+	catalog,
+	sizes,
+	alt,
+	width,
+	height,
+	fallbackFormat
+});
+---
+
+{
+	rendered && (
+		<picture class:list={['media-picture', pictureClass]}>
+			{rendered.sources.map((source) => (
+				<source type={source.type} srcset={source.srcset} sizes={source.sizes} />
+			))}
+			<img
+				src={rendered.img.src}
+				srcset={rendered.img.srcset}
+				sizes={rendered.img.sizes}
+				alt={rendered.img.alt}
+				title={title}
+				width={rendered.img.width}
+				height={rendered.img.height}
+				loading={loading}
+				decoding={decoding}
+				fetchpriority={fetchpriority}
+				class={className}
+				style={style}
+			/>
+		</picture>
+	)
+}
+
+<style>
+	.media-picture {
+		display: contents;
+	}
+
+	.media-picture > source {
+		display: none;
+	}
+</style>
