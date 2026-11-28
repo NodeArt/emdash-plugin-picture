@@ -181,12 +181,7 @@ export function computeVariantDimensions(
 	const scaledWidth = Math.max(1, Math.round(knownWidth * scale));
 	const scaledHeight = Math.max(1, Math.round(knownHeight * scale));
 
-	return definition.fit === 'cover' && definition.height !== undefined
-		? {
-				width: Math.min(scaledWidth, definition.width),
-				height: Math.min(scaledHeight, definition.height)
-			}
-		: { width: scaledWidth, height: scaledHeight };
+	return { width: scaledWidth, height: scaledHeight };
 }
 
 /** Default general-purpose image presets for standard EmDash sites. */

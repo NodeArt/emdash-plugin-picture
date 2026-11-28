@@ -10,11 +10,18 @@ import {
 	defineImageCatalog,
 	emdashPicture,
 	isImmutableMediaRequest,
+	isTransformableEmDashPath,
 	isTransformableImage,
+	MAX_AVIF_PIXELS,
+	normalizeEmDashMediaUrl,
 	resolveMedia,
 	resolvePictureRenderProps,
 	resolvePictureRouteQuery
 } from '../src/main.js';
+import {
+	DEFAULT_IMAGE_CATALOG as RESOLVE_DEFAULT_CATALOG,
+	defineImageCatalog as resolveDefineImageCatalog
+} from '../src/resolve-media.js';
 import sandboxPlugin from '../src/plugin.js';
 
 test('DEFAULT_IMAGE_CATALOG defines default presets and custom catalogs validate constraints', () => {
@@ -72,6 +79,10 @@ test('computeVariantDimensions handles cover without height, extreme ratios, and
 		{ width: 320, height: 160 }
 	);
 	assert.deepEqual(
+		computeVariantDimensions(1200, 900, { width: 640, height: 360, fit: 'cover' }),
+		{ width: 640, height: 480 }
+	);
+	assert.deepEqual(
 		computeVariantDimensions(1000, 10, { width: 18, fit: 'contain' }),
 		{ width: 18, height: 1 }
 	);
@@ -120,10 +131,39 @@ test('isTransformableImage handles raster, SVG, GIF, whitespace, and generic MIM
 	assert.equal(isTransformableImage({ mimeType: 'image/tiff', filename: 'scan.png' }), false);
 });
 
-test('isImmutableMediaRequest enforces safe flat keys, same-origin hrefs, and canonical params', () => {
+test('isImmutableMediaRequest enforces canonical storage keys, same-origin hrefs, and params', () => {
 	assert.equal(
 		isImmutableMediaRequest(new URL('https://nodeart.io/_emdash/api/media/file/abc.png')),
 		true
+	);
+	assert.equal(
+		isImmutableMediaRequest(
+			new URL(
+				'https://nodeart.io/_emdash/api/media/file/editorial-svg/%D0%B4%D0%B8%D0%B0%D0%B3%D1%80%D0%B0%D0%BC%D0%B0--1234.svg'
+			)
+		),
+		true
+	);
+	assert.equal(
+		isImmutableMediaRequest(new URL('https://nodeart.io/_emdash/api/media/file/photo..v2.png')),
+		true
+	);
+	assert.equal(isTransformableEmDashPath('/_emdash/api/media/file/a/%2e%2e/b.png'), false);
+	assert.equal(
+		isImmutableMediaRequest(
+			new URL(
+				'https://nodeart.io/_image?href=%2F_emdash%2Fapi%2Fmedia%2Ffile%2Fa%2F%252e%252e%2Fb.png&w=100'
+			)
+		),
+		false
+	);
+	assert.equal(
+		isImmutableMediaRequest(new URL('https://nodeart.io/_emdash/api/media/file/a%2fb.png')),
+		false
+	);
+	assert.equal(
+		isImmutableMediaRequest(new URL('https://nodeart.io/_emdash/api/media/file/a/%ZZ.png')),
+		false
 	);
 	assert.equal(
 		isImmutableMediaRequest(new URL('https://nodeart.io/_emdash/api/media/file/abc.png?v=1')),
@@ -359,7 +399,7 @@ test('descriptor, createPlugin, sandbox resolution, and resolve route validation
 						}
 					},
 					{
-						plugin: { id: 'emdash-picture', version: '0.1.2' },
+						plugin: { id: 'emdash-picture', version: '0.1.3' },
 						log: { info() {}, warn() {}, error() {}, debug() {} }
 					} as never
 				),
@@ -369,4 +409,71 @@ test('descriptor, createPlugin, sandbox resolution, and resolve route validation
 				(err as { status?: number }).status === 400
 		);
 	}
+});
+
+test('review fixes: originalUrl normalization, MAX_AVIF_PIXELS clamp, resolve-media exports, and named preset fit override', () => {
+	assert.equal(RESOLVE_DEFAULT_CATALOG, DEFAULT_IMAGE_CATALOG);
+	assert.equal(resolveDefineImageCatalog, defineImageCatalog);
+
+	assert.equal(
+		normalizeEmDashMediaUrl('https://nodeart.io/_emdash/api/media/file/logo.svg?foo=bar', {
+			allowedHosts: ['nodeart.io']
+		}),
+		'/_emdash/api/media/file/logo.svg'
+	);
+	assert.equal(
+		normalizeEmDashMediaUrl('https://evil.example/_emdash/api/media/file/logo.svg', {
+			allowedHosts: ['nodeart.io']
+		}),
+		null
+	);
+
+	// Pre-resolved MediaProps for SVG must normalize originalUrl as well as url.
+	const preResolvedSvg = resolvePictureRenderProps({
+		media: {
+			url: 'https://preview.nodeart.io/_emdash/api/media/file/editorial-svg/%D0%B4--1.svg',
+			originalUrl:
+				'https://preview.nodeart.io/_emdash/api/media/file/editorial-svg/%D0%B4--1.svg',
+			mimeType: 'image/svg+xml'
+		},
+		preset: 'card',
+		allowedHosts: ['preview.nodeart.io']
+	});
+	assert.ok(preResolvedSvg);
+	assert.equal(preResolvedSvg.img.src, '/_emdash/api/media/file/editorial-svg/%D0%B4--1.svg');
+	assert.equal(
+		preResolvedSvg.resolved.originalUrl,
+		'/_emdash/api/media/file/editorial-svg/%D0%B4--1.svg'
+	);
+
+	// Large 4:3 image (1680x1260 > 1.44MP) clamps AVIF candidates <= MAX_AVIF_PIXELS while keeping PNG 1680w.
+	const wide43 = resolveMedia(
+		{
+			url: '/_emdash/api/media/file/01M0SY8QJSCHN5E09K4R7V9CHW.jpg',
+			width: 1680,
+			height: 1260,
+			mimeType: 'image/jpeg'
+		},
+		['wide']
+	);
+	assert.ok(wide43);
+	const avifTop = wide43.variants?.wide?.avif.at(-1);
+	const pngTop = wide43.variants?.wide?.png.at(-1);
+	assert.ok(avifTop && avifTop.height);
+	assert.ok(avifTop.width * avifTop.height <= MAX_AVIF_PIXELS);
+	assert.equal(avifTop.width < 1680, true);
+	assert.equal(pngTop?.width, 1680);
+	assert.equal(pngTop?.height, 1260);
+	assert.equal(wide43.variants?.wide?.width, 1680);
+	assert.equal(wide43.variants?.wide?.height, 1260);
+
+	// fit override on named preset in resolvePictureRouteQuery applies instead of being ignored.
+	const namedPresetFit = resolvePictureRouteQuery({
+		src: '/_emdash/api/media/file/01M0SY1BCWBKGXZGG2GXQY89KF.png',
+		preset: 'card',
+		fit: 'cover',
+		width: '1200',
+		height: '600'
+	});
+	assert.equal(namedPresetFit.ok, true);
 });

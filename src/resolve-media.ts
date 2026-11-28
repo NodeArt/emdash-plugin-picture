@@ -1,3 +1,14 @@
+export {
+	computeVariantDimensions,
+	DEFAULT_IMAGE_CATALOG,
+	defineImageCatalog,
+	isTransformableImage,
+	MAX_IMAGE_DIMENSION,
+	type ImageCatalog,
+	type ImageOutputFormat,
+	type ImageRoleDefinition,
+	type ImageRoleName
+} from './catalog.js';
 import {
 	computeVariantDimensions,
 	DEFAULT_IMAGE_CATALOG,
@@ -14,8 +25,10 @@ export const EMDASH_MEDIA_PREFIX = '/_emdash/api/media/file/';
 export const MEDIA_FILE_PREFIX = EMDASH_MEDIA_PREFIX;
 export const EMDASH_IMAGE_ENDPOINT = '/_image';
 export const MAX_CUSTOM_WIDTHS = 16;
+/** Cloudflare Images silently falls back from AVIF to WebP above ~1.44 MP (1600x900). */
+export const MAX_AVIF_PIXELS = 1_440_000;
 
-const SAFE_STORAGE_KEY_RE = /^[A-Za-z0-9._-]+$/;
+const SAFE_DECODED_SEGMENT_RE = /^[\p{L}\p{M}\p{N}._-]+$/u;
 const POSITIVE_INT_RE = /^[1-9]\d*$/;
 const ALLOWED_IMAGE_PARAMS = new Set(['href', 'w', 'h', 'q', 'f']);
 const ALLOWED_TRANSFORM_FORMATS = new Set(['avif', 'webp', 'png', 'jpeg']);
@@ -183,14 +196,18 @@ export function buildEmDashTransformUrl(opts: {
 function isSafeStorageKeyPath(storageKey: string): boolean {
 	if (!storageKey) return false;
 	const segments = storageKey.split('/');
-	return segments.every(
-		(segment) =>
-			segment.length > 0 &&
-			segment !== '.' &&
-			segment !== '..' &&
-			SAFE_STORAGE_KEY_RE.test(segment) &&
-			!segment.includes('..')
-	);
+	return segments.every((segment) => {
+		if (!segment) return false;
+		let decoded: string;
+		try {
+			decoded = decodeURIComponent(segment);
+		} catch {
+			return false;
+		}
+		if (!decoded || decoded === '.' || decoded === '..') return false;
+		if (decoded.includes('/') || decoded.includes('\\')) return false;
+		return SAFE_DECODED_SEGMENT_RE.test(decoded);
+	});
 }
 
 /** Check whether a media path points to a safe internal EmDash storage object. */
@@ -207,7 +224,7 @@ function parsePositiveIntInRange(raw: string | null, min: number, max: number): 
 }
 
 /**
- * EmDash library files (flat storage key without query/traversal) and canonical `/_image`
+ * EmDash library files (canonical storage key without query/traversal) and canonical `/_image`
  * transforms referencing local/same-origin library files are eligible for edge caching.
  */
 export function isImmutableMediaRequest(url: URL): boolean {
@@ -338,6 +355,17 @@ function emdashMediaPath(
 	return null;
 }
 
+/**
+ * Rewrite a canonical EmDash media URL (relative or on an allowed host / local provenance)
+ * into a clean site-relative `/_emdash/api/media/file/...` pathname without query or fragment.
+ */
+export function normalizeEmDashMediaUrl(
+	raw: string,
+	options?: ResolveMediaOptions & { hasLocalProvenance?: boolean }
+): string | null {
+	return emdashMediaPath(raw, options?.hasLocalProvenance ?? false, options?.allowedHosts);
+}
+
 function safeStorageKey(value: unknown): string | undefined {
 	const str = stringOrUndefined(value);
 	if (!str) return undefined;
@@ -408,17 +436,34 @@ function resolveCandidates(
 	const quality = format === 'avif' ? (definition.avifQuality ?? DEFAULT_AVIF_QUALITY) : undefined;
 
 	for (const candidate of [...definition.candidates].sort((a, b) => a.width - b.width)) {
-		const rendered = computeVariantDimensions(sourceWidth, sourceHeight, {
+		let rendered = computeVariantDimensions(sourceWidth, sourceHeight, {
 			width: candidate.width,
 			fit: definition.fit,
 			...(candidate.height === undefined ? {} : { height: candidate.height })
 		});
 
+		if (
+			format === 'avif' &&
+			rendered.height !== undefined &&
+			rendered.width * rendered.height > MAX_AVIF_PIXELS
+		) {
+			const scale = Math.sqrt(MAX_AVIF_PIXELS / (rendered.width * rendered.height));
+			let avifWidth = Math.max(1, Math.floor(rendered.width * scale));
+			let avifHeight = Math.max(1, Math.round((avifWidth * rendered.height) / rendered.width));
+			while (avifWidth > 1 && avifWidth * avifHeight > MAX_AVIF_PIXELS) {
+				avifWidth -= 1;
+				avifHeight = Math.max(1, Math.round((avifWidth * rendered.height) / rendered.width));
+			}
+			rendered = { width: avifWidth, height: avifHeight };
+		}
+
 		byWidth.set(rendered.width, {
 			url: buildEmDashTransformUrl({
 				href,
 				width: rendered.width,
-				...(candidate.height === undefined ? {} : { height: rendered.height }),
+				...(candidate.height === undefined || rendered.height === undefined
+					? {}
+					: { height: rendered.height }),
 				format,
 				quality
 			}),
@@ -438,7 +483,7 @@ function resolveVariant(
 ): MediaVariantFormats {
 	const avif = resolveCandidates(href, definition, sourceWidth, sourceHeight, 'avif');
 	const png = resolveCandidates(href, definition, sourceWidth, sourceHeight, 'png');
-	const largest = avif.at(-1);
+	const largest = png.at(-1) ?? avif.at(-1);
 
 	return {
 		avif,
@@ -491,8 +536,21 @@ export function resolveMedia(
 	if (isMediaProps(unwrapped)) {
 		const normalizedUrl =
 			emdashMediaPath(unwrapped.url, false, allowedHosts) ?? unwrapped.url.trim();
+		const normalizedOriginalUrl =
+			unwrapped.originalUrl === undefined
+				? undefined
+				: (emdashMediaPath(unwrapped.originalUrl, false, allowedHosts) ??
+					unwrapped.originalUrl.trim());
 		const normalizedInput =
-			normalizedUrl === unwrapped.url ? unwrapped : { ...unwrapped, url: normalizedUrl };
+			normalizedUrl === unwrapped.url && normalizedOriginalUrl === unwrapped.originalUrl
+				? unwrapped
+				: {
+						...unwrapped,
+						url: normalizedUrl,
+						...(normalizedOriginalUrl === undefined
+							? {}
+							: { originalUrl: normalizedOriginalUrl })
+					};
 
 		const roleNames =
 			roles === 'all'
@@ -900,14 +958,15 @@ export function resolvePictureRouteQuery(input: unknown): ResolvePictureRouteRes
 				error: `Unknown preset "${rawPreset}". Available presets: ${Object.keys(defaultCatalog.roles).join(', ')}.`
 			};
 		}
-		if (quality !== undefined) {
+		if (quality !== undefined || fitParam !== undefined) {
 			const baseRole = defaultCatalog.roles[rawPreset];
 			catalog = defineImageCatalog({
 				version: defaultCatalog.version,
 				roles: {
 					[rawPreset]: {
 						...baseRole,
-						avifQuality: quality
+						fit: fitParam ?? baseRole.fit,
+						...(quality !== undefined ? { avifQuality: quality } : {})
 					}
 				}
 			});

@@ -1,6 +1,6 @@
 {
 	"name": "@nodeart/emdash-plugin-picture",
-	"version": "0.1.2",
+	"version": "0.1.3",
 	"description": "Responsive <picture> image catalog, AVIF/PNG variant resolver, and Astro/Svelte components for EmDash CMS.",
 	"type": "module",
 	"license": "MIT",
@@ -85,7 +85,7 @@
 		"dev": "emdash-plugin dev",
 		"bundle": "emdash-plugin bundle",
 		"typecheck": "tsc --noEmit",
-		"test": "bun test"
+		"test": "bun run build && bun test"
 	},
 	"peerDependencies": {
 		"astro": ">=6.0.0",

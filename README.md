@@ -91,15 +91,13 @@ export const SITE_IMAGE_CATALOG = defineImageCatalog({
 			defaultSizes: '(min-width: 630px) 600px, calc(100vw - 30px)',
 			candidates: [{ width: 320 }, { width: 480 }, { width: 600 }, { width: 960 }, { width: 1200 }]
 		},
+		// Use fit: 'contain' for proportional scaling (EmDash `/_image` scales proportionally without cropping).
+		// With fit: 'cover' + height, candidates scale proportionally so both edges cover the target box for CSS object-fit: cover.
 		hero: {
-			fit: 'cover',
+			fit: 'contain',
 			avifQuality: 80,
 			defaultSizes: '(min-width: 1280px) 1200px, 100vw',
-			candidates: [
-				{ width: 640, height: 360 },
-				{ width: 1200, height: 675 },
-				{ width: 1600, height: 900 }
-			]
+			candidates: [{ width: 640 }, { width: 1200 }, { width: 1600 }]
 		}
 	}
 });
@@ -294,41 +292,53 @@ if (isImmutableMediaRequest(new URL(request.url))) {
 
 ## Public Resolve Route
 
-`GET /_emdash/api/plugins/emdash-picture/resolve?src=<url>&preset=card`
+`GET /_emdash/api/plugins/emdash-picture/resolve?src=%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M0SY1BCWBKGXZGG2GXQY89KF.png&preset=card&width=1600&height=800`
 
 - Supports named presets from `DEFAULT_IMAGE_CATALOG` (`hero`, `wide`, `narrow`, `card`, `thumbnail`, `avatar`, `logo`, `icon`) or custom comma-separated `widths` (1..16 integers, max `4000`).
 - Optional query parameters: `quality` (`1..100` for AVIF), `width`, `height`, `sizes`, `alt`, `fit` (`contain` | `cover`), `fallbackFormat` (`png` | `avif`).
 - Returns HTTP `400` (`PluginRouteError`) on invalid inputs.
 
-Example response:
+Example response (EmDash wraps plugin route results in `{ "success": true, "data": ... }`):
 
 ```json
 {
-	"ok": true,
-	"preset": "card",
-	"media": {
-		"url": "/_emdash/api/media/file/01M0SY1BCWBKGXZGG2GXQY89KF.png",
-		"originalUrl": "/_emdash/api/media/file/01M0SY1BCWBKGXZGG2GXQY89KF.png",
-		"width": 1600,
-		"height": 800
-	},
-	"sources": [
-		{
-			"type": "image/avif",
-			"srcset": "/_image?href=...&w=320&q=76&f=avif 320w, ...",
-			"sizes": "(min-width: 1200px) 380px, (min-width: 768px) 50vw, 100vw"
+	"success": true,
+	"data": {
+		"ok": true,
+		"preset": "card",
+		"media": {
+			"url": "/_emdash/api/media/file/01M0SY1BCWBKGXZGG2GXQY89KF.png",
+			"originalUrl": "/_emdash/api/media/file/01M0SY1BCWBKGXZGG2GXQY89KF.png",
+			"width": 1600,
+			"height": 800,
+			"variants": {
+				"card": {
+					"avif": [{ "url": "/_image?href=...&w=320&q=76&f=avif", "width": 320, "height": 160 }],
+					"png": [{ "url": "/_image?href=...&w=320&f=png", "width": 320, "height": 160 }],
+					"width": 768,
+					"height": 384,
+					"sizes": "(min-width: 1200px) 380px, (min-width: 768px) 50vw, 100vw"
+				}
+			}
 		},
-		{
-			"type": "image/png",
-			"srcset": "/_image?href=...&w=320&f=png 320w, ...",
-			"sizes": "(min-width: 1200px) 380px, (min-width: 768px) 50vw, 100vw"
+		"sources": [
+			{
+				"type": "image/avif",
+				"srcset": "/_image?href=...&w=320&q=76&f=avif 320w, ...",
+				"sizes": "(min-width: 1200px) 380px, (min-width: 768px) 50vw, 100vw"
+			},
+			{
+				"type": "image/png",
+				"srcset": "/_image?href=...&w=320&f=png 320w, ...",
+				"sizes": "(min-width: 1200px) 380px, (min-width: 768px) 50vw, 100vw"
+			}
+		],
+		"img": {
+			"src": "/_image?href=...&w=768&f=png",
+			"alt": "",
+			"width": 768,
+			"height": 384
 		}
-	],
-	"img": {
-		"src": "/_image?href=...&w=768&f=png",
-		"alt": "",
-		"width": 768,
-		"height": 384
 	}
 }
 ```
